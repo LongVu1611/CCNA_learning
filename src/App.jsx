@@ -1,5 +1,6 @@
 import {useState,useEffect,useMemo,useRef,useCallback} from 'react'
 import D from './data.json'
+import {LABS,QUIZ} from './practice.js'
 const G=D.glossary
 const CH=D.chapters, CM=D.commands, SEC=Object.fromEntries(CH.flatMap(c=>c.sections.map(s=>[s.id,s.terms]))),
   TOTAL=CH.reduce((a,c)=>a+c.sections.length,0)
@@ -14,6 +15,8 @@ export default function App(){
   const dark0=typeof matchMedia!=='undefined'&&matchMedia('(prefers-color-scheme: dark)').matches
   const [tab,setTab]=useLS('ccna-tab','doc')
   const [done,setDone]=useLS('ccna-doc',{})
+  const [labProgress,setLabProgress]=useLS('ccna-lab-progress',{})
+  const [quizAnswers,setQuizAnswers]=useLS('ccna-quiz-answers',{})
   const [theme,setTheme]=useLS('ccna-theme2',dark0?'dark':'light')
   const [q,setQ]=useState('')
   const [side,setSide]=useState(false)
@@ -28,7 +31,7 @@ export default function App(){
   return <>
     <header>
       <h1>📘 CCNA</h1>
-      {[['doc','Tài liệu'],['cmd','Bảng lệnh'],['map','🧠 Sơ đồ tư duy']].map(([k,l])=>
+      {[['doc','Tài liệu'],['cmd','Bảng lệnh'],['lab','Lab'],['quiz','Quiz'],['map','🧠 Sơ đồ tư duy']].map(([k,l])=>
         <button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
       {tab==='doc'&&<>
         <input id="q" ref={sq} type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="Tìm trong tài liệu…  ( / )"/>
@@ -37,8 +40,100 @@ export default function App(){
     </header>
     <div hidden={tab!=='doc'}><Docs q={q} done={done} toggle={toggle} side={side} closeSide={()=>setSide(false)}/></div>
     <div hidden={tab!=='cmd'}><Commands/></div>
+    <div hidden={tab!=='lab'}><Labs progress={labProgress} setProgress={setLabProgress}/></div>
+    <div hidden={tab!=='quiz'}><QuizPage answers={quizAnswers} setAnswers={setQuizAnswers}/></div>
     <div hidden={tab!=='map'}><MindMap active={tab==='map'} done={done} onOpen={goTo}/></div>
   </>
+}
+
+function Labs({progress,setProgress}){
+  const [chapterId,setChapterId]=useState(CH[0].id)
+  const [revealed,setRevealed]=useState({})
+  const lab=LABS.find(item=>item.chapterId===chapterId)
+  const chapter=CH.find(item=>item.id===chapterId)
+  const steps=progress[chapterId]||{}
+  const complete=lab.steps.filter((_,i)=>steps[i]).length
+  const toggleStep=index=>setProgress(current=>({
+    ...current,
+    [chapterId]:{...(current[chapterId]||{}),[index]:!current[chapterId]?.[index]}
+  }))
+  const toggleSolution=index=>setRevealed(current=>({...current,[`${chapterId}-${index}`]:!current[`${chapterId}-${index}`]}))
+  return <main className="practice-page">
+    <div className="practice-title"><div><h1>Lab hướng dẫn</h1><p className="sub">Thực hành theo từng chuyên đề. Đánh dấu từng bước để lưu tiến độ trên trình duyệt.</p></div>
+      <label className="practice-picker">Chuyên đề
+        <select value={chapterId} onChange={e=>setChapterId(e.target.value)}>
+          {CH.map(item=><option key={item.id} value={item.id}>{item.short}</option>)}
+        </select>
+      </label>
+    </div>
+    <article className="practice-card">
+      <div className="practice-card-head"><div><span className="practice-level">{lab.level}</span><h2>{lab.title}</h2></div>
+        <span className="practice-count">{complete}/{lab.steps.length} bước</span></div>
+      <p>{lab.objective}</p>
+      <div className="topology"><strong>{chapter.title}</strong><code>{lab.topology}</code></div>
+      <div className="practice-progress"><i style={{width:`${Math.round(100*complete/lab.steps.length)}%`}}/></div>
+      <div className="lab-steps">{lab.steps.map((step,index)=>{
+        const key=`${chapterId}-${index}`
+        return <section className={`lab-step${steps[index]?' is-done':''}`} key={key}>
+          <label className="lab-check"><input type="checkbox" checked={!!steps[index]} onChange={()=>toggleStep(index)}/><span>Bước {index+1}</span></label>
+          <h3>{step.title}</h3><p>{step.task}</p>
+          <div className="expected"><strong>Tự kiểm tra:</strong> {step.check}</div>
+          <button className="solution-toggle" aria-expanded={!!revealed[key]} onClick={()=>toggleSolution(index)}>
+            {revealed[key]?'Ẩn gợi ý / lời giải':'Xem gợi ý / lời giải'}
+          </button>
+          {revealed[key]&&<pre className="practice-code"><code>{step.solution}</code></pre>}
+        </section>
+      })}</div>
+    </article>
+  </main>
+}
+
+function QuizPage({answers,setAnswers}){
+  const [chapterId,setChapterId]=useState('all')
+  const questions=QUIZ.flatMap(group=>group.questions.map(question=>({...question,chapterId:group.chapterId})))
+    .filter(question=>chapterId==='all'||question.chapterId===chapterId)
+  const answered=questions.filter(question=>answers[question.id]!==undefined)
+  const correct=answered.filter(question=>answers[question.id]===question.answer).length
+  const reset=()=>{
+    const ids=new Set(questions.map(question=>question.id))
+    setAnswers(current=>Object.fromEntries(Object.entries(current).filter(([id])=>!ids.has(id))))
+  }
+  const selectAnswer=(id,index)=>setAnswers(current=>({...current,[id]:index}))
+  return <main className="practice-page">
+    <div className="practice-title"><div><h1>Quiz ôn thi</h1><p className="sub">Chọn đáp án để xem giải thích. Câu trả lời được lưu trên trình duyệt này.</p></div>
+      <label className="practice-picker">Phạm vi
+        <select value={chapterId} onChange={e=>setChapterId(e.target.value)}>
+          <option value="all">Tất cả chuyên đề</option>
+          {CH.map(item=><option key={item.id} value={item.id}>{item.short}</option>)}
+        </select>
+      </label>
+    </div>
+    <div className="quiz-summary"><strong>Điểm hiện tại: {correct}/{answered.length}</strong><span>Đã trả lời {answered.length}/{questions.length} câu</span>
+      <button onClick={reset} disabled={!answered.length}>Làm lại phạm vi này</button></div>
+    {QUIZ.filter(group=>chapterId==='all'||group.chapterId===chapterId).map(group=>{
+      const currentChapter=CH.find(item=>item.id===group.chapterId)
+      return <section className="quiz-group" key={group.chapterId}>
+        {chapterId==='all'&&<h2>{currentChapter.title}</h2>}
+        {group.questions.map((question,index)=>{
+          const selected=answers[question.id]
+          return <article className="quiz-question" key={question.id}>
+            <h3>{index+1}. {question.question}</h3>
+            <div className="quiz-options">{question.options.map((option,optionIndex)=>{
+              const isSelected=selected===optionIndex
+              const state=selected===undefined?'':optionIndex===question.answer?' is-correct':isSelected?' is-wrong':''
+              return <button key={option} className={`quiz-option${isSelected?' is-selected':''}${state}`}
+                aria-pressed={isSelected} onClick={()=>selectAnswer(question.id,optionIndex)}>
+                <span>{String.fromCharCode(65+optionIndex)}.</span> {option}
+              </button>
+            })}</div>
+            {selected!==undefined&&<p className={`quiz-feedback${selected===question.answer?' is-correct':' is-wrong'}`}>
+              <strong>{selected===question.answer?'Chính xác.':'Chưa đúng.'}</strong> {question.explanation}
+            </p>}
+          </article>
+        })}
+      </section>
+    })}
+  </main>
 }
 
 function Docs({q,done,toggle,side,closeSide}){
