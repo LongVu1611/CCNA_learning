@@ -21,5 +21,5 @@ Kết quả nằm trong `dist/`; nội dung JavaScript và CSS được gộp v�
 
 ## Triển khai lên GitHub Pages
 
-Workflow `.github/workflows/deploy.yml` tự cấu hình GitHub Pages, build và deploy khi có push lên nhánh `main`.
-Sau lần chạy workflow thành công, website sẽ có URL trong phần **Settings → Pages** và trong workflow run.
+Trước lần deploy đầu tiên, vào **Settings → Pages** trong repository và chọn **GitHub Actions** tại **Build and deployment → Source**. Sau đó, workflow `.github/workflows/deploy.yml` sẽ tự build và deploy mỗi khi có push lên nhánh `main`.
+Website sẽ có URL trong phần **Settings → Pages** sau khi workflow chạy thành công.
