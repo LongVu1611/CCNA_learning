@@ -1,15 +1,11 @@
 import {useState,useEffect,useMemo,useRef,useCallback} from 'react'
 import D from './data.json'
 import {LABS,QUIZ} from './practice.js'
+import {useLS} from './ls.js'
+import Roadmap from './Roadmap.jsx'
 const G=D.glossary
 const CH=D.chapters, CM=D.commands, SEC=Object.fromEntries(CH.flatMap(c=>c.sections.map(s=>[s.id,s.terms]))),
   TOTAL=CH.reduce((a,c)=>a+c.sections.length,0)
-
-const useLS=(k,d)=>{
-  const [v,s]=useState(()=>{try{const r=localStorage.getItem(k);return r==null?d:JSON.parse(r)}catch{return d}})
-  useEffect(()=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}},[k,v])
-  return [v,s]
-}
 
 export default function App(){
   const dark0=typeof matchMedia!=='undefined'&&matchMedia('(prefers-color-scheme: dark)').matches
@@ -31,7 +27,7 @@ export default function App(){
   return <>
     <header>
       <h1>📘 CCNA</h1>
-      {[['doc','Tài liệu'],['cmd','Bảng lệnh'],['lab','Lab'],['quiz','Quiz'],['map','🧠 Sơ đồ tư duy']].map(([k,l])=>
+      {[['doc','Tài liệu'],['cmd','Bảng lệnh'],['lab','Lab'],['quiz','Quiz'],['rm','🗺️ Lộ trình'],['map','🧠 Sơ đồ tư duy']].map(([k,l])=>
         <button key={k} className={tab===k?'on':''} onClick={()=>setTab(k)}>{l}</button>)}
       {tab==='doc'&&<>
         <input id="q" ref={sq} type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="Tìm trong tài liệu…  ( / )"/>
@@ -42,6 +38,7 @@ export default function App(){
     <div hidden={tab!=='cmd'}><Commands/></div>
     <div hidden={tab!=='lab'}><Labs progress={labProgress} setProgress={setLabProgress}/></div>
     <div hidden={tab!=='quiz'}><QuizPage answers={quizAnswers} setAnswers={setQuizAnswers}/></div>
+    <div hidden={tab!=='rm'}><Roadmap active={tab==='rm'} docDone={done} toggleDoc={toggle} onOpenDoc={goTo}/></div>
     <div hidden={tab!=='map'}><MindMap active={tab==='map'} done={done} onOpen={goTo}/></div>
   </>
 }
