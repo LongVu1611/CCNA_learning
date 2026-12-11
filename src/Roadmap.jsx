@@ -45,7 +45,7 @@ export default function Roadmap({active,docDone,toggleDoc,onOpenDoc}){
   const go=d=>{const n=ALL[IDX[sel]+d];n&&pick(n)}
   const prog=s=>{const xs=s.chapters.flatMap(c=>c.sections);return xs.filter(x=>done[x.id]).length/xs.length}
   const ql=q.trim().toLowerCase()
-  const ok=x=>(!kf||x.kind===kf)&&(!ql||PLAIN[x.id].includes(ql))
+  const ok=x=>(!kf||(kf==='fig'?x.fig>0:x.kind===kf))&&(!ql||PLAIN[x.id].includes(ql))
 
   useEffect(()=>{mainRef.current?.scrollTo({top:0})},[sel])
   useEffect(()=>{
@@ -66,6 +66,7 @@ export default function Roadmap({active,docDone,toggleDoc,onOpenDoc}){
       <input type="search" value={q} onChange={e=>setQ(e.target.value)} placeholder="Tìm trong lộ trình… (vd: NAT, DHCP)"/>
       <div className="chips" style={{margin:'8px 0'}}>
         {Object.entries(KIND).map(([k,[l]])=><button key={k} className={'chip'+(kf===k?' on':'')} onClick={()=>setKf(kf===k?'':k)}>{l}</button>)}
+        <button className={'chip'+(kf==='fig'?' on':'')} onClick={()=>setKf(kf==='fig'?'':'fig')}>🖼 Có sơ đồ</button>
       </div>
       {ST.map(s=>{
         const vis=s.chapters.map(c=>({c,xs:c.sections.filter(ok)})).filter(o=>o.xs.length)
@@ -79,7 +80,7 @@ export default function Roadmap({active,docDone,toggleDoc,onOpenDoc}){
             <div className="rm-ch">{c.title}</div>
             {xs.map(x=><div key={x.id} className={'rm-it'+(sel===x.id?' act':'')} onClick={()=>pick(ALL[IDX[x.id]])}>
               <input type="checkbox" checked={!!done[x.id]} onClick={e=>e.stopPropagation()} onChange={e=>setDone(x.id,e.target.checked)}/>
-              <span className="rm-t">{x.title}</span><Tag k={x.kind}/>
+              <span className="rm-t">{x.title}{x.fig>0&&<span title="Có sơ đồ minh họa"> 🖼</span>}</span><Tag k={x.kind}/>
             </div>)}
           </div>)}
         </div>})}

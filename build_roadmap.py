@@ -1,5 +1,6 @@
 # Dựng src/roadmap.json từ 4 file docx giai đoạn. Chạy: python3 build_roadmap.py <thư_mục_chứa_docx>
 import re,sys,json,copy,html,subprocess
+from diagrams import REG,PLACE
 from bs4 import BeautifulSoup,Tag
 D=sys.argv[1] if len(sys.argv)>1 else '/mnt/user-data/uploads'
 STAGES=[
@@ -77,7 +78,13 @@ for no,f,title,sub in STAGES:
         if textlen(c['pre'])>60: c['secs'].insert(0,{'title':'Giới thiệu chương','els':c['pre']})
         for si,s in enumerate(c['secs'],1):
             words=len(' '.join(e.get_text(' ',strip=True) for e in s['els']).split())
-            secs.append(dict(id=f'r{no}-{ci}-{si}',title=s['title'],kind=kind(s['title'],c['title']),min=max(1,round(words/200)),html=render(s['els'])))
+            body=render(s['els']);figs=[]
+            for (a,b,pre),keys in PLACE.items():
+                if (a,b)==(no,ci) and s['title'].startswith(pre): figs=keys
+            if figs:
+                svg=''.join(REG[k]() for k in figs);j=body.find('</p>')
+                body=(body[:j+4]+svg+body[j+4:]) if j>=0 else svg+body;stats['fig']=stats.get('fig',0)+len(figs)
+            secs.append(dict(id=f'r{no}-{ci}-{si}',title=s['title'],kind=kind(s['title'],c['title']),min=max(1,round(words/200)),fig=len(figs),html=body))
         chap.append(dict(id=f'{no}-{ci}',no=ci,title=c['title'],refs=REFS.get(f'{no}-{ci}',[]),sections=secs))
     out.append(dict(no=no,title=title,sub=sub,intro=render(intro),chapters=chap))
 json.dump(dict(stages=out),open('src/roadmap.json','w',encoding='utf-8'),ensure_ascii=False)
